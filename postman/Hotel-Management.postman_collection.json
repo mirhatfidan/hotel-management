@@ -1,0 +1,223 @@
+{
+  "info": {
+    "name": "Hotel Management API",
+    "description": "Bir acentanın otellerini ve o otellerdeki misafirleri yöneten REST API.\n\n## Kullanım\n1. `docker compose up --build` ile sistemi ayağa kaldırın (API: http://localhost:8080).\n2. Bu koleksiyonu Postman'e import edin.\n3. İstekleri yukarıdan aşağıya sırayla çalıştırın: **Create Hotel** dönen id'yi otomatik olarak `hotelId` değişkenine kaydeder; **Create Guest** bu `hotelId`'yi kullanır ve dönen id'yi `guestId`'ye kaydeder. Böylece tüm akış uçtan uca çalışır.\n\n`baseUrl` koleksiyon değişkeni ile tanımlıdır; farklı bir ortama bağlanmak için değerini değiştirin.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "hotelId", "value": "", "type": "string" },
+    { "key": "guestId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Hotels",
+      "description": "Otel CRUD işlemleri.",
+      "item": [
+        {
+          "name": "Create Hotel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('id dondu', () => pm.expect(json.id).to.be.a('number'));",
+                  "pm.collectionVariables.set('hotelId', json.id);",
+                  "console.log('hotelId =', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Grand Seaside Resort\",\n  \"address\": \"Sahil Cd. No:1\",\n  \"city\": \"Antalya\",\n  \"country\": \"Turkey\",\n  \"phone\": \"+90 242 123 4567\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/hotels",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "hotels"]
+            },
+            "description": "Yeni otel oluşturur. `name` zorunlu (max 150). `phone` opsiyonel; sadece rakam ve + ( ) - boşluk (7-20 karakter). Başarılıda 201 döner ve id'yi `hotelId` değişkenine kaydeder."
+          }
+        },
+        {
+          "name": "Get All Hotels",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/hotels",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "hotels"]
+            },
+            "description": "Tüm otelleri (silinmemiş) listeler."
+          }
+        },
+        {
+          "name": "Get Hotel by Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/hotels/{{hotelId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "hotels", "{{hotelId}}"]
+            },
+            "description": "Tek bir oteli id ile getirir. Bulunamazsa 404 (temiz JSON hata gövdesi)."
+          }
+        },
+        {
+          "name": "Update Hotel",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Grand Seaside Resort & Spa\",\n  \"address\": \"Sahil Cd. No:1\",\n  \"city\": \"Antalya\",\n  \"country\": \"Turkey\",\n  \"phone\": \"+90 242 765 4321\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/hotels/{{hotelId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "hotels", "{{hotelId}}"]
+            },
+            "description": "Mevcut oteli günceller."
+          }
+        },
+        {
+          "name": "Delete Hotel",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/hotels/{{hotelId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "hotels", "{{hotelId}}"]
+            },
+            "description": "Oteli siler (soft delete). Otele bağlı **aktif** misafir varsa 409 Conflict döner ve silme engellenir. Önce misafirleri silin."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Guests",
+      "description": "Misafir CRUD + filtreleme, sıralama, sayfalama.",
+      "item": [
+        {
+          "name": "Create Guest",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('id dondu', () => pm.expect(json.id).to.be.a('number'));",
+                  "pm.collectionVariables.set('guestId', json.id);",
+                  "console.log('guestId =', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hotelId\": {{hotelId}},\n  \"firstName\": \"Ali\",\n  \"lastName\": \"Yilmaz\",\n  \"voucherNumber\": \"VCH-1024\",\n  \"checkInDate\": \"2026-07-10\",\n  \"checkOutDate\": \"2026-07-15\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/guests",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "guests"]
+            },
+            "description": "Yeni misafir oluşturur (bir otele bağlı). Zorunlu: `hotelId`, `firstName`, `lastName`, `voucherNumber`. `checkOutDate`, `checkInDate`'ten önce olamaz. id'yi `guestId` değişkenine kaydeder.\n\nNot: Bu istek, önce **Create Hotel** çalıştırılmış olmasını gerektirir (hotelId değişkeni için)."
+          }
+        },
+        {
+          "name": "List Guests (filter + sort + page)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/guests?page=0&size=10&sort=checkInDate,desc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "guests"],
+              "query": [
+                { "key": "page", "value": "0", "description": "0-tabanlı sayfa numarası" },
+                { "key": "size", "value": "10", "description": "Sayfa başına kayıt" },
+                { "key": "sort", "value": "checkInDate,desc", "description": "Sıralama alanı,yön. İzinli alanlar: checkInDate, checkOutDate, voucherNumber, lastName, firstName, createdAt, id. İzinsiz alan -> 400." },
+                { "key": "lastName", "value": "yil", "description": "Soyisme göre filtre (kısmi, harf duyarsız)", "disabled": true },
+                { "key": "voucherNumber", "value": "VCH", "description": "Voucher'a göre filtre (kısmi)", "disabled": true },
+                { "key": "hotelId", "value": "{{hotelId}}", "description": "Belirli bir otelin misafirleri", "disabled": true }
+              ]
+            },
+            "description": "Misafirleri sayfalı listeler. Query parametreleri opsiyoneldir; `lastName`, `voucherNumber`, `hotelId` filtrelerini denemek için Postman'de ilgili satırın kutusunu işaretleyin (enable)."
+          }
+        },
+        {
+          "name": "Get Guest by Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/guests/{{guestId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "guests", "{{guestId}}"]
+            },
+            "description": "Tek bir misafiri id ile getirir. Bulunamazsa 404."
+          }
+        },
+        {
+          "name": "Update Guest",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hotelId\": {{hotelId}},\n  \"firstName\": \"Ali\",\n  \"lastName\": \"Kaya\",\n  \"voucherNumber\": \"VCH-1024\",\n  \"checkInDate\": \"2026-07-10\",\n  \"checkOutDate\": \"2026-07-18\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/guests/{{guestId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "guests", "{{guestId}}"]
+            },
+            "description": "Mevcut misafiri günceller. `hotelId` değiştirilerek misafir başka bir otele taşınabilir."
+          }
+        },
+        {
+          "name": "Delete Guest",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/guests/{{guestId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "guests", "{{guestId}}"]
+            },
+            "description": "Misafiri siler (soft delete). Bu işlemden sonra ilgili otel silinebilir hale gelir."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/actuator/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["actuator", "health"]
+        },
+        "description": "Uygulamanın ayakta olup olmadığını gösterir (Spring Boot Actuator). UP bekleriz."
+      }
+    }
+  ]
+}
