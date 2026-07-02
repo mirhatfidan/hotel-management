@@ -3,9 +3,13 @@ package com.hotelmanagement.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 @Entity
 @Table(name = "hotels")
+@SQLDelete(sql = "UPDATE hotels SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+@SQLRestriction("deleted_at IS NULL")
 public class Hotel extends BaseEntity {
 
     @Column(nullable = false, length = 150)
