@@ -149,6 +149,35 @@ class GuestControllerIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void filterByLastName_turkishDottedI_matches() throws Exception {
+        Hotel hotel = persistHotel("Grand Hotel");
+        persistGuest(hotel, "Mirhat", "Fidan", "VCH-1", null, null);
+
+        // Turkish uppercase dotted "İ" must still find ASCII "Fidan"
+        mockMvc.perform(get("/api/guests").param("lastName", "FİDAN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].lastName", is("Fidan")));
+    }
+
+    @Test
+    void filterByLastName_foldsTurkishChars() throws Exception {
+        Hotel hotel = persistHotel("Grand Hotel");
+        persistGuest(hotel, "Ay", "Şahin", "VCH-2", null, null);
+
+        // ASCII "sahin" and "SAHIN" both fold to match "Şahin"
+        mockMvc.perform(get("/api/guests").param("lastName", "sahin"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].lastName", is("Şahin")));
+
+        mockMvc.perform(get("/api/guests").param("lastName", "SAHIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].lastName", is("Şahin")));
+    }
+
+    @Test
     void filterByVoucherNumber_isPartial() throws Exception {
         Hotel hotel = persistHotel("Grand Hotel");
         persistGuest(hotel, "Ali", "Yilmaz", "ABC-111", null, null);
