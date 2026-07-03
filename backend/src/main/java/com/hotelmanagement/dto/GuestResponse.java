@@ -15,6 +15,8 @@ public record GuestResponse(
         String voucherNumber,
         LocalDate checkInDate,
         LocalDate checkOutDate,
+        String email,
+        String phone,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
@@ -29,6 +31,8 @@ public record GuestResponse(
                 guest.getVoucherNumber(),
                 guest.getCheckInDate(),
                 guest.getCheckOutDate(),
+                guest.getEmail(),
+                guest.getPhone(),
                 guest.getCreatedAt(),
                 guest.getUpdatedAt()
         );
