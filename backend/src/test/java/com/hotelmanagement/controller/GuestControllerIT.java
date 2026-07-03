@@ -11,10 +11,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -37,6 +39,9 @@ class GuestControllerIT extends AbstractIntegrationTest {
 
     @Autowired
     private GuestRepository guestRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void cleanDb() {
@@ -244,6 +249,38 @@ class GuestControllerIT extends AbstractIntegrationTest {
 
         mockMvc.perform(get("/api/guests/{id}", guest.getId()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteGuest_isSoftDelete_rowRemainsWithTimestamp() throws Exception {
+        Hotel hotel = persistHotel("Grand Hotel");
+        Guest guest = persistGuest(hotel, "Ali", "Yilmaz", "VCH-1", null, null);
+
+        mockMvc.perform(delete("/api/guests/{id}", guest.getId()))
+                .andExpect(status().isNoContent());
+
+        Integer active = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM guests WHERE id = ? AND deleted_at IS NULL", Integer.class, guest.getId());
+        Integer softDeleted = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM guests WHERE id = ? AND deleted_at IS NOT NULL", Integer.class, guest.getId());
+
+        assertThat(active).isZero();
+        assertThat(softDeleted).isEqualTo(1);
+    }
+
+    @Test
+    void deleteHotel_afterItsGuestSoftDeleted_succeeds() throws Exception {
+        Hotel hotel = persistHotel("Grand Hotel");
+        Guest guest = persistGuest(hotel, "Ali", "Yilmaz", "VCH-1", null, null);
+
+        mockMvc.perform(delete("/api/hotels/{id}", hotel.getId()))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(delete("/api/guests/{id}", guest.getId()))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(delete("/api/hotels/{id}", hotel.getId()))
+                .andExpect(status().isNoContent());
     }
 
     // ---------- Restrict: hotel with guests cannot be deleted ----------
