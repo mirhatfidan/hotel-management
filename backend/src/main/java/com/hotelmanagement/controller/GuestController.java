@@ -2,7 +2,10 @@ package com.hotelmanagement.controller;
 
 import com.hotelmanagement.dto.GuestRequest;
 import com.hotelmanagement.dto.GuestResponse;
+import com.hotelmanagement.dto.NotificationRequest;
+import com.hotelmanagement.dto.NotificationResponse;
 import com.hotelmanagement.dto.PageResponse;
+import com.hotelmanagement.service.GuestNotificationService;
 import com.hotelmanagement.service.GuestService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
@@ -25,9 +28,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class GuestController {
 
     private final GuestService guestService;
+    private final GuestNotificationService guestNotificationService;
 
-    public GuestController(GuestService guestService) {
+    public GuestController(GuestService guestService, GuestNotificationService guestNotificationService) {
         this.guestService = guestService;
+        this.guestNotificationService = guestNotificationService;
     }
 
     /**
@@ -63,5 +68,11 @@ public class GuestController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         guestService.delete(id);
+    }
+
+    @PostMapping("/{id}/notifications")
+    public NotificationResponse sendNotification(@PathVariable Long id,
+                                                 @Valid @RequestBody NotificationRequest request) {
+        return guestNotificationService.send(id, request);
     }
 }

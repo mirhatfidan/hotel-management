@@ -36,6 +36,12 @@ public class Guest extends BaseEntity {
     @Column(name = "check_out_date")
     private LocalDate checkOutDate;
 
+    @Column(length = 255)
+    private String email;
+
+    @Column(length = 30)
+    private String phone;
+
     public Hotel getHotel() {
         return hotel;
     }
@@ -82,5 +88,21 @@ public class Guest extends BaseEntity {
 
     public void setCheckOutDate(LocalDate checkOutDate) {
         this.checkOutDate = checkOutDate;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
     }
 }

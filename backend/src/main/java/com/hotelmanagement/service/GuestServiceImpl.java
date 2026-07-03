@@ -110,5 +110,7 @@ public class GuestServiceImpl implements GuestService {
         guest.setVoucherNumber(request.voucherNumber());
         guest.setCheckInDate(request.checkInDate());
         guest.setCheckOutDate(request.checkOutDate());
+        guest.setEmail(request.email());
+        guest.setPhone(request.phone());
     }
 }

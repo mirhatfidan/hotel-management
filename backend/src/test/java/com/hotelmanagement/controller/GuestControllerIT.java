@@ -73,7 +73,7 @@ class GuestControllerIT extends AbstractIntegrationTest {
     void createGuest_returns201AndPersists() throws Exception {
         Hotel hotel = persistHotel("Grand Hotel");
         GuestRequest request = new GuestRequest(hotel.getId(), "Ali", "Yilmaz", "VCH-100",
-                LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 5));
+                LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 5), "ali@example.com", "+90 532 000 0000");
 
         mockMvc.perform(post("/api/guests")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -83,12 +83,14 @@ class GuestControllerIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.hotelId", is(hotel.getId().intValue())))
                 .andExpect(jsonPath("$.hotelName", is("Grand Hotel")))
                 .andExpect(jsonPath("$.lastName", is("Yilmaz")))
-                .andExpect(jsonPath("$.voucherNumber", is("VCH-100")));
+                .andExpect(jsonPath("$.voucherNumber", is("VCH-100")))
+                .andExpect(jsonPath("$.email", is("ali@example.com")))
+                .andExpect(jsonPath("$.phone", is("+90 532 000 0000")));
     }
 
     @Test
     void createGuest_nonExistentHotel_returns404() throws Exception {
-        GuestRequest request = new GuestRequest(999999L, "Ali", "Yilmaz", "VCH-100", null, null);
+        GuestRequest request = new GuestRequest(999999L, "Ali", "Yilmaz", "VCH-100", null, null, null, null);
 
         mockMvc.perform(post("/api/guests")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -100,7 +102,7 @@ class GuestControllerIT extends AbstractIntegrationTest {
     @Test
     void createGuest_blankVoucher_returns400() throws Exception {
         Hotel hotel = persistHotel("Grand Hotel");
-        GuestRequest request = new GuestRequest(hotel.getId(), "Ali", "Yilmaz", "  ", null, null);
+        GuestRequest request = new GuestRequest(hotel.getId(), "Ali", "Yilmaz", "  ", null, null, null, null);
 
         mockMvc.perform(post("/api/guests")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -113,7 +115,7 @@ class GuestControllerIT extends AbstractIntegrationTest {
     void createGuest_sameDayCheckInOut_returns201() throws Exception {
         Hotel hotel = persistHotel("Grand Hotel");
         GuestRequest request = new GuestRequest(hotel.getId(), "Ali", "Yilmaz", "VCH-100",
-                LocalDate.of(2026, 7, 10), LocalDate.of(2026, 7, 10));
+                LocalDate.of(2026, 7, 10), LocalDate.of(2026, 7, 10), null, null);
 
         mockMvc.perform(post("/api/guests")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -125,7 +127,7 @@ class GuestControllerIT extends AbstractIntegrationTest {
     void createGuest_checkoutBeforeCheckin_returns400() throws Exception {
         Hotel hotel = persistHotel("Grand Hotel");
         GuestRequest request = new GuestRequest(hotel.getId(), "Ali", "Yilmaz", "VCH-100",
-                LocalDate.of(2026, 7, 10), LocalDate.of(2026, 7, 5));
+                LocalDate.of(2026, 7, 10), LocalDate.of(2026, 7, 5), null, null);
 
         mockMvc.perform(post("/api/guests")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -257,7 +259,7 @@ class GuestControllerIT extends AbstractIntegrationTest {
         Guest guest = persistGuest(hotelA, "Ali", "Yilmaz", "VCH-1", null, null);
 
         GuestRequest request = new GuestRequest(hotelB.getId(), "Ali", "Kaya", "VCH-9",
-                LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 3));
+                LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 3), null, null);
 
         mockMvc.perform(put("/api/guests/{id}", guest.getId())
                         .contentType(MediaType.APPLICATION_JSON)
