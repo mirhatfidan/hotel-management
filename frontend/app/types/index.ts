@@ -26,6 +26,8 @@ export interface Guest {
   voucherNumber: string
   checkInDate: string | null
   checkOutDate: string | null
+  email: string | null
+  phone: string | null
   createdAt: string
   updatedAt: string
 }
@@ -37,6 +39,20 @@ export interface GuestInput {
   voucherNumber: string
   checkInDate: string | null
   checkOutDate: string | null
+  email: string | null
+  phone: string | null
+}
+
+export type NotificationChannel = 'EMAIL' | 'SMS'
+
+export interface NotificationResult {
+  success: boolean
+  channel: NotificationChannel
+  guestId: number
+  recipient: string
+  message: string
+  note: string
+  sentAt: string
 }
 
 export interface PageResponse<T> {

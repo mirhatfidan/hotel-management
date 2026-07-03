@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormError, TableColumn } from '@nuxt/ui'
-import type { Guest, Hotel, PageResponse } from '~/types'
+import type { Guest, Hotel, NotificationChannel, NotificationResult, PageResponse } from '~/types'
 
 const api = useApi()
 const toast = useToast()
@@ -97,11 +97,16 @@ interface FormState {
   voucherNumber: string
   checkInDate: string
   checkOutDate: string
+  email: string
+  phone: string
 }
 const emptyForm = (): FormState => ({
-  hotelId: undefined, firstName: '', lastName: '', voucherNumber: '', checkInDate: '', checkOutDate: ''
+  hotelId: undefined, firstName: '', lastName: '', voucherNumber: '', checkInDate: '', checkOutDate: '', email: '', phone: ''
 })
 const form = reactive<FormState>(emptyForm())
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const PHONE_RE = /^\+?[0-9\s()\-]{7,20}$/
 
 async function openCreate() {
   editing.value = null
@@ -118,7 +123,9 @@ async function openEdit(g: Guest) {
     lastName: g.lastName,
     voucherNumber: g.voucherNumber,
     checkInDate: g.checkInDate ?? '',
-    checkOutDate: g.checkOutDate ?? ''
+    checkOutDate: g.checkOutDate ?? '',
+    email: g.email ?? '',
+    phone: g.phone ?? ''
   })
   await refreshHotels()
   formOpen.value = true
@@ -133,6 +140,12 @@ function validate(state: FormState): FormError[] {
   if (state.checkInDate && state.checkOutDate && state.checkOutDate < state.checkInDate) {
     errors.push({ name: 'checkOutDate', message: 'Çıkış tarihi girişten önce olamaz' })
   }
+  if (state.email?.trim() && !EMAIL_RE.test(state.email.trim())) {
+    errors.push({ name: 'email', message: 'Geçerli bir e-posta girin' })
+  }
+  if (state.phone?.trim() && !PHONE_RE.test(state.phone.trim())) {
+    errors.push({ name: 'phone', message: 'Geçerli bir telefon girin (7-20 hane; + ( ) - ve boşluk)' })
+  }
   return errors
 }
 
@@ -145,7 +158,9 @@ async function onSubmit() {
       lastName: form.lastName,
       voucherNumber: form.voucherNumber,
       checkInDate: form.checkInDate || null,
-      checkOutDate: form.checkOutDate || null
+      checkOutDate: form.checkOutDate || null,
+      email: form.email?.trim() || null,
+      phone: form.phone?.trim() || null
     }
     if (editing.value) {
       await api(`/api/guests/${editing.value.id}`, { method: 'PUT', body: payload })
@@ -185,6 +200,52 @@ async function confirmDelete() {
     toast.add({ title: 'Silinemedi', description: apiError(e), color: 'error' })
   } finally {
     deleteLoading.value = false
+  }
+}
+
+// ---- Notification (email / SMS) ----
+const notifyOpen = ref(false)
+const notifying = ref<Guest | null>(null)
+const notifyChannel = ref<NotificationChannel>('EMAIL')
+const notifyMessage = ref('')
+const notifySending = ref(false)
+
+const channelOptions = [
+  { label: 'E-posta', value: 'EMAIL' },
+  { label: 'SMS', value: 'SMS' }
+]
+
+const notifyRecipientMissing = computed(() =>
+  (notifyChannel.value === 'EMAIL' && !notifying.value?.email)
+  || (notifyChannel.value === 'SMS' && !notifying.value?.phone)
+)
+
+function openNotify(g: Guest) {
+  notifying.value = g
+  notifyChannel.value = g.email ? 'EMAIL' : (g.phone ? 'SMS' : 'EMAIL')
+  notifyMessage.value = ''
+  notifyOpen.value = true
+}
+
+async function sendNotification() {
+  if (!notifying.value || !notifyMessage.value.trim()) return
+  notifySending.value = true
+  try {
+    const res = await api<NotificationResult>(`/api/guests/${notifying.value.id}/notifications`, {
+      method: 'POST',
+      body: { channel: notifyChannel.value, message: notifyMessage.value.trim() }
+    })
+    notifyOpen.value = false
+    toast.add({
+      title: 'Bildirim gönderildi',
+      description: `${res.channel === 'EMAIL' ? 'E-posta' : 'SMS'} ${res.recipient} adresine gönderildi. (Not: gerçek gönderim ileride entegre edilecek.)`,
+      icon: 'i-lucide-check',
+      color: 'success'
+    })
+  } catch (e: unknown) {
+    toast.add({ title: 'Gönderilemedi', description: apiError(e), color: 'error' })
+  } finally {
+    notifySending.value = false
   }
 }
 
@@ -286,6 +347,16 @@ function apiError(e: unknown): string {
 
       <template #actions-cell="{ row }">
         <div class="flex justify-end gap-1">
+          <UTooltip text="Bildirim gönder">
+            <UButton
+              icon="i-lucide-bell"
+              size="xs"
+              color="primary"
+              variant="ghost"
+              aria-label="Bildirim gönder"
+              @click="openNotify(row.original)"
+            />
+          </UTooltip>
           <UButton
             icon="i-lucide-pencil"
             size="xs"
@@ -349,6 +420,14 @@ function apiError(e: unknown): string {
               <UInput v-model="form.checkOutDate" type="date" class="w-full" />
             </UFormField>
           </div>
+          <div class="grid grid-cols-2 gap-4">
+            <UFormField label="E-posta" name="email">
+              <UInput v-model="form.email" type="email" class="w-full" placeholder="ornek@eposta.com" />
+            </UFormField>
+            <UFormField label="Telefon" name="phone">
+              <UInput v-model="form.phone" class="w-full" inputmode="tel" placeholder="+90 5xx xxx xx xx" />
+            </UFormField>
+          </div>
         </UForm>
       </template>
       <template #footer>
@@ -370,6 +449,43 @@ function apiError(e: unknown): string {
         <div class="flex justify-end gap-2 w-full">
           <UButton color="neutral" variant="ghost" label="İptal" @click="deleteOpen = false" />
           <UButton color="error" :loading="deleteLoading" label="Sil" @click="confirmDelete" />
+        </div>
+      </template>
+    </UModal>
+
+    <!-- Notification -->
+    <UModal v-model:open="notifyOpen" title="Bildirim gönder">
+      <template #body>
+        <div class="space-y-4">
+          <p class="text-sm text-muted">
+            <strong>{{ notifying?.firstName }} {{ notifying?.lastName }}</strong> misafirine bildirim gönder.
+          </p>
+          <UFormField label="Kanal" name="channel">
+            <USelect v-model="notifyChannel" :items="channelOptions" class="w-full" />
+          </UFormField>
+          <p v-if="notifyRecipientMissing" class="text-sm text-error">
+            Bu misafirin {{ notifyChannel === 'EMAIL' ? 'e-posta adresi' : 'telefon numarası' }} yok. Önce düzenleyip ekleyin.
+          </p>
+          <p v-else class="text-sm text-muted">
+            Alıcı: <strong>{{ notifyChannel === 'EMAIL' ? notifying?.email : notifying?.phone }}</strong>
+          </p>
+          <UFormField label="Mesaj" name="message">
+            <UTextarea v-model="notifyMessage" :rows="4" class="w-full" placeholder="Göndermek istediğiniz mesaj" />
+          </UFormField>
+          <p class="text-xs text-muted">
+            Not: Şu an gerçek e-posta/SMS gönderimi yapılmıyor; entegrasyon ileride eklenecek.
+          </p>
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex justify-end gap-2 w-full">
+          <UButton color="neutral" variant="ghost" label="İptal" @click="notifyOpen = false" />
+          <UButton
+            :loading="notifySending"
+            :disabled="notifyRecipientMissing || !notifyMessage.trim()"
+            label="Gönder"
+            @click="sendNotification"
+          />
         </div>
       </template>
     </UModal>
